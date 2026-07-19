@@ -32,6 +32,7 @@ class AgentKeyApiTests(unittest.TestCase):
                 device_id="device/001",
                 filename="audio.wav",
                 audio_bytes=b"RIFFfakewav",
+                transcription_text="teste de transcrição",
             )
 
             self.assertTrue(audio_path.exists())
@@ -42,7 +43,8 @@ class AgentKeyApiTests(unittest.TestCase):
             self.assertEqual(metadata["device_id"], "device/001")
             self.assertEqual(metadata["original_filename"], "audio.wav")
             self.assertEqual(metadata["size_bytes"], len(b"RIFFfakewav"))
-            self.assertEqual(metadata["transcription_status"], "pending")
+            self.assertEqual(metadata["transcription_status"], "completed")
+            self.assertEqual(metadata["transcription_text"], "teste de transcrição")
 
 
 if __name__ == "__main__":

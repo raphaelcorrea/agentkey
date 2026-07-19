@@ -67,3 +67,20 @@ Terminal 2:
 ```
 
 A API salva os áudios em `services/api/data/uploads/`. Veja detalhes em `docs/api.md` e solução de erros comuns em `docs/troubleshooting.md`.
+
+
+## Gravar falando pelo navegador
+
+Se você estiver no WSL e o `arecord` não enxergar o microfone do notebook, use a telinha web da API local:
+
+```bash
+./scripts/start_api.sh
+```
+
+Depois abra no navegador:
+
+```text
+http://127.0.0.1:8000/
+```
+
+Clique no botão, permita o microfone e fale. A página grava pelo navegador, envia para a API e tenta mostrar uma transcrição usando os recursos do próprio navegador quando disponíveis.

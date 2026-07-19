@@ -82,7 +82,153 @@ def json_bytes(payload: dict[str, Any]) -> bytes:
     return json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
 
 
-def save_audio_upload(upload_dir: Path, *, device_id: str, filename: str, audio_bytes: bytes) -> tuple[Path, Path]:
+def html_bytes() -> bytes:
+    return """<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentKey Recorder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+    button { border: 0; border-radius: 999px; cursor: pointer; font-size: 18px; padding: 18px 28px; }
+    #recordButton { background: #2563eb; color: white; }
+    #recordButton.recording { background: #dc2626; }
+    pre { background: #111827; border-radius: 12px; color: #e5e7eb; overflow: auto; padding: 16px; }
+    .muted { color: #6b7280; }
+    .ok { color: #047857; }
+    .warn { color: #b45309; }
+  </style>
+</head>
+<body>
+  <h1>AgentKey Recorder</h1>
+  <p>Clique para gravar sua voz no navegador e enviar para <code>POST /v1/audio</code>.</p>
+  <button id="recordButton">🎙️ Clique para começar</button>
+  <p id="status" class="muted">Pronto.</p>
+  <h2>Transcrição do navegador</h2>
+  <p class="muted">Quando o navegador suportar Web Speech API, a transcrição aparece aqui. Se não suportar, o áudio ainda será enviado normalmente.</p>
+  <pre id="transcript">(sem transcrição ainda)</pre>
+  <h2>Resposta da API</h2>
+  <pre id="response">(sem envio ainda)</pre>
+
+<script>
+const recordButton = document.getElementById('recordButton');
+const statusEl = document.getElementById('status');
+const transcriptEl = document.getElementById('transcript');
+const responseEl = document.getElementById('response');
+
+let mediaRecorder;
+let chunks = [];
+let recognition;
+let transcript = '';
+let recording = false;
+
+function setStatus(message, cssClass = 'muted') {
+  statusEl.textContent = message;
+  statusEl.className = cssClass;
+}
+
+function setupSpeechRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    transcriptEl.textContent = 'Seu navegador não suporta transcrição automática via Web Speech API.';
+    return null;
+  }
+
+  const rec = new SpeechRecognition();
+  rec.lang = 'pt-BR';
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.onresult = (event) => {
+    let finalText = '';
+    let interimText = '';
+    for (let i = 0; i < event.results.length; i++) {
+      const text = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finalText += text + ' ';
+      else interimText += text + ' ';
+    }
+    transcript = finalText.trim() || interimText.trim();
+    transcriptEl.textContent = transcript || '(ouvindo...)';
+  };
+  rec.onerror = (event) => {
+    transcriptEl.textContent = `Transcrição indisponível no navegador: ${event.error}`;
+  };
+  return rec;
+}
+
+async function startRecording() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  chunks = [];
+  transcript = '';
+  transcriptEl.textContent = '(ouvindo...)';
+  responseEl.textContent = '(gravando...)';
+  mediaRecorder = new MediaRecorder(stream);
+  mediaRecorder.ondataavailable = (event) => {
+    if (event.data.size > 0) chunks.push(event.data);
+  };
+  mediaRecorder.onstop = async () => {
+    stream.getTracks().forEach((track) => track.stop());
+    await uploadRecording();
+  };
+  recognition = setupSpeechRecognition();
+  if (recognition) recognition.start();
+  mediaRecorder.start();
+  recording = true;
+  recordButton.classList.add('recording');
+  recordButton.textContent = '⏹️ Parar e enviar';
+  setStatus('Gravando...', 'warn');
+}
+
+function stopRecording() {
+  if (recognition) recognition.stop();
+  mediaRecorder.stop();
+  recording = false;
+  recordButton.classList.remove('recording');
+  recordButton.textContent = '🎙️ Clique para começar';
+  setStatus('Enviando áudio...', 'warn');
+}
+
+async function uploadRecording() {
+  const mimeType = mediaRecorder.mimeType || 'audio/webm';
+  const extension = mimeType.includes('wav') ? 'wav' : 'webm';
+  const blob = new Blob(chunks, { type: mimeType });
+  const formData = new FormData();
+  formData.append('device_id', 'browser-recorder');
+  formData.append('transcription_text', transcript);
+  formData.append('file', blob, `browser-recording.${extension}`);
+
+  try {
+    const response = await fetch('/v1/audio', { method: 'POST', body: formData });
+    const payload = await response.json();
+    responseEl.textContent = JSON.stringify(payload, null, 2);
+    setStatus(response.ok ? 'Enviado com sucesso.' : 'Falha ao enviar.', response.ok ? 'ok' : 'warn');
+  } catch (error) {
+    responseEl.textContent = String(error);
+    setStatus('Erro ao enviar áudio.', 'warn');
+  }
+}
+
+recordButton.addEventListener('click', async () => {
+  try {
+    if (recording) stopRecording();
+    else await startRecording();
+  } catch (error) {
+    setStatus(`Erro: ${error}`, 'warn');
+  }
+});
+</script>
+</body>
+</html>""".encode("utf-8")
+
+
+def save_audio_upload(
+    upload_dir: Path,
+    *,
+    device_id: str,
+    filename: str,
+    audio_bytes: bytes,
+    transcription_text: str | None = None,
+) -> tuple[Path, Path]:
     upload_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     safe_device_id = "".join(char if char.isalnum() or char in "-_." else "-" for char in device_id)
@@ -100,7 +246,8 @@ def save_audio_upload(upload_dir: Path, *, device_id: str, filename: str, audio_
                 "stored_filename": audio_path.name,
                 "received_at": stamp,
                 "size_bytes": len(audio_bytes),
-                "transcription_status": "pending",
+                "transcription_status": "completed" if transcription_text else "pending",
+                "transcription_text": transcription_text,
             },
             ensure_ascii=False,
             indent=2,
@@ -124,6 +271,14 @@ def make_handler(config: ApiConfig) -> type[BaseHTTPRequestHandler]:
             path = urlparse(self.path).path
             if path == "/health":
                 self._send_json(200, {"status": "ok"})
+                return
+            if path == "/":
+                body = html_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
                 return
             self._send_json(404, {"error": "not_found"})
 
@@ -150,11 +305,13 @@ def make_handler(config: ApiConfig) -> type[BaseHTTPRequestHandler]:
                 return
 
             filename, audio_bytes = uploaded_file
+            transcription_text = fields.get("transcription_text") or None
             audio_path, metadata_path = save_audio_upload(
                 config.upload_dir,
                 device_id=device_id,
                 filename=filename,
                 audio_bytes=audio_bytes,
+                transcription_text=transcription_text,
             )
             self._send_json(
                 201,
@@ -164,7 +321,8 @@ def make_handler(config: ApiConfig) -> type[BaseHTTPRequestHandler]:
                     "audio_path": str(audio_path),
                     "metadata_path": str(metadata_path),
                     "size_bytes": len(audio_bytes),
-                    "transcription_status": "pending",
+                    "transcription_status": "completed" if transcription_text else "pending",
+                    "transcription_text": transcription_text,
                 },
             )
 

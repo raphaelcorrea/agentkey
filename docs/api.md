@@ -67,3 +67,16 @@ Para gravar com microfone real no Linux/Orange Pi, use:
 ```bash
 ./scripts/send_microphone_audio.sh 5
 ```
+
+
+## Telinha para gravar no navegador
+
+Com a API rodando, abra no navegador:
+
+```text
+http://127.0.0.1:8000/
+```
+
+Clique no botão de gravação, permita o uso do microfone e fale. Ao parar, a página envia o áudio para `POST /v1/audio`.
+
+Quando o navegador suportar Web Speech API, a própria página tenta preencher `transcription_text` em português do Brasil e a API salva esse texto no JSON de metadados. Se o navegador não suportar transcrição, o áudio é salvo mesmo assim com `transcription_status` como `pending`.
