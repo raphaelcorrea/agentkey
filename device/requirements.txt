@@ -1,1 +1,2 @@
 # No third-party runtime dependencies are required for the initial device agent.
+# From the device directory, run: python run_agentkey_device.py --simulate --api-url http://localhost:8000/v1/audio

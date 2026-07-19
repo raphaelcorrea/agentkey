@@ -38,14 +38,32 @@ docs/                   Documentação técnica do projeto
 
 ## Desenvolvimento antes da placa chegar
 
-Você pode desenvolver e testar o fluxo principal em qualquer computador Linux/macOS com Python 3.11+:
+Você pode desenvolver e testar o fluxo principal em qualquer computador com Python 3.11+. Para evitar diferenças entre Bash e PowerShell, use o script `run_agentkey_device.py` dentro da pasta `device/`.
+
+### Windows PowerShell
+
+```powershell
+cd device
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python run_agentkey_device.py --simulate --api-url http://localhost:8000/v1/audio
+```
+
+### Linux/macOS
 
 ```bash
 cd device
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-python -m agentkey_device --simulate --api-url http://localhost:8000/v1/audio
+python run_agentkey_device.py --simulate --api-url http://localhost:8000/v1/audio
 ```
 
-O modo `--simulate` cria um arquivo de áudio falso e tenta enviar para a API configurada. Isso permite desenvolver o backend antes do hardware chegar.
+O modo `--simulate` cria um arquivo de áudio falso e tenta enviar para a API configurada. Isso permite desenvolver o backend antes do hardware chegar. Se a API estiver desligada, o agente retorna código `2` e move o áudio para a pasta `queue/`.
+
+## Testes
+
+Depois de ativar o ambiente virtual, rode:
+
+```bash
+python -m unittest discover -s tests
+```
