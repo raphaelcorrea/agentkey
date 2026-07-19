@@ -53,14 +53,17 @@ Resposta de sucesso:
 Terminal 1:
 
 ```bash
-cd services/api
-python3 run_api.py --host 127.0.0.1 --port 8000
+./scripts/start_api.sh
 ```
 
 Terminal 2:
 
 ```bash
-cd device
-source .venv/bin/activate
-PYTHONPATH=. python3 -m agentkey_device --simulate --api-url http://127.0.0.1:8000/v1/audio
+./scripts/send_simulated_audio.sh
+```
+
+Para gravar com microfone real no Linux/Orange Pi, use:
+
+```bash
+./scripts/send_microphone_audio.sh 5
 ```
