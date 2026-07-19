@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+recordings/
+queue/
+services/api/data/uploads/*
+!services/api/data/uploads/.gitkeep
