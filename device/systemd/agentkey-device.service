@@ -1,0 +1,15 @@
+[Unit]
+Description=AgentKey audio capture service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/agentkey/device
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/agentkey/device/.venv/bin/python -m agentkey_device --api-url https://api.example.com/v1/audio
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
